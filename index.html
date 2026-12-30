@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KarobarSaathi — Cash Flow Calculator | कैश फ्लो कैलकुलेटर</title>
+<style>
+  :root{
+    --accent:#4f46e5; --accent-dark:#4338ca; --bg:#f4f5fb;
+    --card:#ffffff; --text:#1f2430; --muted:#5b6272; --line:#e4e6f0;
+    --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --neg:#b91c1c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.5;padding:16px}
+  .wrap{max-width:860px;margin:0 auto}
+  header{text-align:center;margin:18px 0 22px}
+  header h1{font-size:1.45rem;color:var(--accent-dark)}
+  header p{color:var(--muted);font-size:.9rem;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(30,30,80,.06)}
+  .card h2{font-size:1.05rem;margin-bottom:14px;color:var(--accent-dark)}
+  label{display:block;font-size:.82rem;font-weight:600;color:var(--muted);margin-bottom:4px}
+  input[type=number],input[type=text],select{
+    width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:9px;
+    font-size:1rem;background:#fff;color:var(--text)}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .err{color:var(--danger);font-size:.78rem;margin-top:3px;min-height:1em}
+  .grid3{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:560px){.grid3{grid-template-columns:1fr 1fr 1fr}}
+  button{background:var(--accent);color:#fff;border:0;border-radius:10px;
+         padding:12px 20px;font-size:1rem;font-weight:600;cursor:pointer}
+  button:hover{background:var(--accent-dark)}
+  button.ghost{background:#eef0fb;color:var(--accent-dark);margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.neg td{color:var(--danger)}
+  .stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat .box{background:#f6f7fd;border:1px solid var(--line);border-radius:10px;padding:12px}
+  .stat .lbl{font-size:.75rem;color:var(--muted);font-weight:600}
+  .stat .val{font-size:1.15rem;font-weight:700;margin-top:2px}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:700}
+  .b-ok{background:#dcfce7;color:var(--ok)} .b-warn{background:#fef3c7;color:var(--warn)} .b-danger{background:#fee2e2;color:var(--danger)}
+  .hidden{display:none}
+  .scroll{overflow-x:auto}
+  @media(min-width:560px){button{padding:12px 28px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Cash Flow Calculator</h1>
+    <p>कैश फ्लो कैलकुलेटर — monthly inflows &amp; outflows, running balance &amp; simple projection</p>
+  </header>
+
+  <div class="card">
+    <h2>Setup / सेटअप</h2>
+    <div class="grid3">
+      <div>
+        <label for="openingBal">Opening balance (₹)</label>
+        <input type="number" id="openingBal" step="any" value="0">
+        <div class="err" id="openingBalErr"></div>
+      </div>
+      <div>
+        <label for="months">Number of months</label>
+        <select id="months">
+          <option value="3">3 months</option>
+          <option value="6" selected>6 months</option>
+          <option value="12">12 months</option>
+        </select>
+      </div>
+      <div>
+        <label for="growth">Monthly growth % (optional)</label>
+        <input type="number" id="growth" step="any" value="0">
+        <div class="err" id="growthErr"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Monthly inflows / मासिक आय</h2>
+    <div class="grid3" id="inflowGrid"></div>
+  </div>
+
+  <div class="card">
+    <h2>Monthly outflows / मासिक खर्च</h2>
+    <div class="grid3" id="outflowGrid"></div>
+  </div>
+
+  <button id="calcBtn" style="margin-bottom:16px">Calculate / गणना करें</button>
+
+  <div class="card hidden" id="resultCard">
+    <h2>Result / परिणाम</h2>
+    <div class="stat" id="stats"></div>
+    <div style="margin-top:12px" id="warnings"></div>
+    <div class="scroll" style="margin-top:14px">
+      <table>
+        <thead><tr>
+          <th>Month</th><th class="num">Inflow (₹)</th><th class="num">Outflow (₹)</th>
+          <th class="num">Net (₹)</th><th class="num">Balance (₹)</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <button class="ghost" id="resetBtn">Reset / रीसेट</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var MONTHS = {3:3, 6:6, 12:12};
+
+  function buildInputs(){
+    var n = MONTHS[$("months").value];
+    var start = new Date().getMonth();
+    var labels = [];
+    for(var i=0;i<n;i++){ labels.push(monthNames[(start+i)%12] + " '" + String((new Date().getFullYear()+Math.floor((start+i)/12))%100).padStart(2,"0")); }
+    [["inflowGrid","in"],["outflowGrid","out"]].forEach(function(pair){
+      var g = $(pair[0]), html = "";
+      for(var i=0;i<n;i++){
+        html += '<div><label>'+labels[i]+'</label>'+
+                '<input type="number" id="'+pair[1]+i+'" min="0" step="any" value="0">'+
+                '<div class="err" id="'+pair[1]+i+'Err"></div></div>';
+      }
+      g.innerHTML = html;
+    });
+  }
+
+  function val(id){
+    var v = $(id).value.trim();
+    if(v === "") return 0;
+    var n = Number(v);
+    return isFinite(n) && n >= 0 ? n : NaN;
+  }
+  function fmt(n){
+    return (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+  }
+
+  function calculate(){
+    var ok = true;
+    $("openingBalErr").textContent=""; $("growthErr").textContent="";
+    var ob = $("openingBal").value.trim() === "" ? 0 : Number($("openingBal").value);
+    var g = $("growth").value.trim() === "" ? 0 : Number($("growth").value);
+    if(isNaN(ob)){ $("openingBalErr").textContent="Invalid number"; ok=false; }
+    if(isNaN(g) || g < -100){ $("openingBalErr").textContent=""; $("growthErr").textContent="Enter a valid % (≥ −100)"; ok=false; }
+
+    var n = MONTHS[$("months").value];
+    var inflows = [], outflows = [];
+    for(var i=0;i<n;i++){
+      var a = val("in"+i), b = val("out"+i);
+      $("in"+i+"Err").textContent = isNaN(a) ? "Invalid" : "";
+      $("out"+i+"Err").textContent = isNaN(b) ? "Invalid" : "";
+      if(isNaN(a)||isNaN(b)) ok=false;
+      inflows.push(isNaN(a)?0:a); outflows.push(isNaN(b)?0:b);
+    }
+    if(!ok) return;
+
+    var start = new Date().getMonth();
+    var labels = [];
+    for(var j=0;j<n;j++){ labels.push(monthNames[(start+j)%12] + " '" + String((new Date().getFullYear()+Math.floor((start+j)/12))%100).padStart(2,"0")); }
+
+    var bal = ob, totIn=0, totOut=0, minBal = bal, negMonths=[];
+    var rows = "";
+    for(var k=0;k<n;k++){
+      // apply growth to inflows only (simple projection)
+      var factor = Math.pow(1 + g/100, k);
+      var inflow = inflows[k] * factor;
+      var outflow = outflows[k];
+      var net = inflow - outflow;
+      bal += net;
+      totIn += inflow; totOut += outflow;
+      if(bal < minBal) minBal = bal;
+      if(bal < 0) negMonths.push(labels[k]);
+      rows += '<tr class="'+(net<0?'neg':'')+'"><td>'+labels[k]+'</td>'+
+              '<td class="num">'+fmt(inflow)+'</td><td class="num">'+fmt(outflow)+'</td>'+
+              '<td class="num">'+fmt(net)+'</td><td class="num">'+fmt(bal)+'</td></tr>';
+    }
+    var netTotal = totIn - totOut;
+    $("stats").innerHTML =
+      '<div class="box"><div class="lbl">Total inflow / कुल आय</div><div class="val">₹'+fmt(totIn)+'</div></div>'+
+      '<div class="box"><div class="lbl">Total outflow / कुल खर्च</div><div class="val">₹'+fmt(totOut)+'</div></div>'+
+      '<div class="box"><div class="lbl">Net cash flow / शुद्ध</div><div class="val">₹'+fmt(netTotal)+'</div></div>'+
+      '<div class="box"><div class="lbl">Ending balance / अंतिम</div><div class="val">₹'+fmt(bal)+'</div></div>';
+
+    var warn = "";
+    if(negMonths.length){
+      warn += '<p><span class="badge b-danger">NEGATIVE BALANCE</span> Balance goes below zero in: '+negMonths.join(", ")+'.</p>';
+    } else if(minBal < ob*0.2 && ob>0){
+      warn += '<p><span class="badge b-warn">LOW BALANCE</span> Balance dips close to zero during the period.</p>';
+    } else {
+      warn += '<p><span class="badge b-ok">OK</span> Cash flow looks healthy for this period.</p>';
+    }
+    $("warnings").innerHTML = warn;
+    $("rows").innerHTML = rows;
+    $("resultCard").classList.remove("hidden");
+    $("resultCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+
+  $("months").addEventListener("change", buildInputs);
+  $("calcBtn").addEventListener("click", calculate);
+  $("resetBtn").addEventListener("click", function(){
+    $("openingBal").value="0"; $("growth").value="0"; $("months").value="6";
+    buildInputs(); $("resultCard").classList.add("hidden");
+  });
+  buildInputs();
+})();
+</script>
+</body>
+</html>
